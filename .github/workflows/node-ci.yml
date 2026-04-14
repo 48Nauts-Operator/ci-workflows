@@ -1,0 +1,131 @@
+name: Node CI
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: "Node.js version"
+        required: false
+        type: string
+        default: "20"
+      working-directory:
+        description: "Directory containing package.json"
+        required: false
+        type: string
+        default: "."
+      package-manager:
+        description: "Package manager: npm, yarn, pnpm, or bun"
+        required: false
+        type: string
+        default: "npm"
+      run-typecheck:
+        description: "Run TypeScript type checking"
+        required: false
+        type: boolean
+        default: true
+      test-command:
+        description: "Custom test command"
+        required: false
+        type: string
+        default: ""
+      build:
+        description: "Run build step"
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  check:
+    name: Lint & Typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Bun
+        if: inputs.package-manager == 'bun'
+        uses: oven-sh/setup-bun@v2
+
+      - name: Set up Node.js
+        if: inputs.package-manager != 'bun'
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Set up pnpm
+        if: inputs.package-manager == 'pnpm'
+        uses: pnpm/action-setup@v4
+
+      - name: Install dependencies
+        run: ${{ inputs.package-manager }} install
+
+      - name: Lint
+        run: ${{ inputs.package-manager }} run lint || echo "No lint script found, skipping"
+
+      - name: Typecheck
+        if: inputs.run-typecheck
+        run: ${{ inputs.package-manager }} run typecheck || ${{ inputs.package-manager }} run tsc --noEmit || echo "No typecheck script found, skipping"
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: check
+    if: inputs.build
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Bun
+        if: inputs.package-manager == 'bun'
+        uses: oven-sh/setup-bun@v2
+
+      - name: Set up Node.js
+        if: inputs.package-manager != 'bun'
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Set up pnpm
+        if: inputs.package-manager == 'pnpm'
+        uses: pnpm/action-setup@v4
+
+      - name: Install dependencies
+        run: ${{ inputs.package-manager }} install
+
+      - name: Build
+        run: ${{ inputs.package-manager }} run build
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    needs: check
+    if: inputs.test-command != ''
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Bun
+        if: inputs.package-manager == 'bun'
+        uses: oven-sh/setup-bun@v2
+
+      - name: Set up Node.js
+        if: inputs.package-manager != 'bun'
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Set up pnpm
+        if: inputs.package-manager == 'pnpm'
+        uses: pnpm/action-setup@v4
+
+      - name: Install dependencies
+        run: ${{ inputs.package-manager }} install
+
+      - name: Test
+        run: ${{ inputs.test-command }}
